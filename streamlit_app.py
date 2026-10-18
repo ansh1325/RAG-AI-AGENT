@@ -39,6 +39,20 @@ def get_gemini_api_key() -> str:
     return key or ""
 
 
+def get_qdrant_creds():
+    url = os.getenv("QDRANT_URL", "")
+    api_key = os.getenv("QDRANT_API_KEY", "")
+    if hasattr(st, "secrets"):
+        try:
+            if not url:
+                url = st.secrets.get("QDRANT_URL", "")
+            if not api_key:
+                api_key = st.secrets.get("QDRANT_API_KEY", "")
+        except Exception:
+            pass
+    return url or "", api_key or None
+
+
 def get_inngest_client() -> inngest.Inngest:
     is_prod = bool(os.getenv("INNGEST_SIGNING_KEY") or os.getenv("INNGEST_EVENT_KEY")) and os.getenv("INNGEST_DEV", "0") != "1"
     return inngest.Inngest(app_id="rag-app", is_production=is_prod)
@@ -78,20 +92,42 @@ def execute_grounded_rag_query(question: str, top_k: int) -> dict:
     gemini_key = get_gemini_api_key()
     if not gemini_key:
         return {
-            "answer": "⚠️ Error: GEMINI_API_KEY is not configured in Streamlit Secrets. Please add it to your app settings.",
+            "answer": "⚠️ Error: `GEMINI_API_KEY` is not configured in Streamlit Secrets. Please add it to your app settings.",
             "sources": []
         }
 
-    # Embed and search vector store
-    query_vec = embed_texts([question])[0]
-    store = QdrantStorage(dim=EMBED_DIM)
-    found = store.search(query_vec, top_k)
-    contexts = found.get("contexts", [])
-    sources = found.get("sources", [])
+    # Embed search query
+    try:
+        query_vec = embed_texts([question])[0]
+    except Exception as e:
+        return {
+            "answer": f"⚠️ Embedding model error: {e}. Please verify your `GEMINI_API_KEY`.",
+            "sources": []
+        }
+
+    # Connect to Qdrant Vector Store
+    try:
+        url, api_key = get_qdrant_creds()
+        store = QdrantStorage(url=url, api_key=api_key, dim=EMBED_DIM)
+        found = store.search(query_vec, top_k)
+        contexts = found.get("contexts", [])
+        sources = found.get("sources", [])
+    except Exception as e:
+        return {
+            "answer": (
+                "⚠️ **Could not connect to Qdrant Vector DB**\n\n"
+                f"**System Trace:** `{e}`\n\n"
+                "**Actionable Checklist:**\n"
+                "1. **Check Cluster Status:** Visit [cloud.qdrant.io](https://cloud.qdrant.io) to ensure your cluster is not paused (free clusters auto-pause after inactivity).\n"
+                "2. **Verify Streamlit Secrets:** Ensure `QDRANT_URL` (e.g. `https://xxxx.eu-central.aws.cloud.qdrant.io:6333`) and `QDRANT_API_KEY` are defined in Streamlit Cloud Settings > Secrets.\n"
+                "3. **Ingest Documents:** Did you upload a PDF in the **'Ingest Document'** tab first?"
+            ),
+            "sources": []
+        }
 
     if not contexts:
         return {
-            "answer": "No relevant context found in the uploaded documents. Please ingest PDF files first.",
+            "answer": "No relevant context found in the uploaded documents. Please ingest PDF files first in the 'Ingest Document' tab.",
             "sources": []
         }
 
@@ -125,7 +161,7 @@ def execute_grounded_rag_query(question: str, top_k: int) -> dict:
             continue
 
     return {
-        "answer": f"Unable to generate response. Error: {last_err}",
+        "answer": f"Unable to generate response from Gemini models. Error: {last_err}",
         "sources": sources
     }
 
