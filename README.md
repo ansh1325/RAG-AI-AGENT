@@ -7,11 +7,21 @@ A modern, Retrieval-Augmented Generation (RAG) system built with **FastAPI**, **
 
 ---
 
-## 🚀 Why Project Stands Out 
+## 🚀 Why This Project Stands Out 
 Unlike typical, naive RAG implementations that process everything synchronously (blocking the user and easily failing on large documents), this system uses a **production-ready distributed workflow pattern**:
-* **Resilient Event-Driven Execution**: Uses **Inngest** to decouple document ingestion and querying into background step-functions. If a step fails (e.g., API limit reached or network blip), Inngest automatically retries only the failed step with exponential backoff.
-* **Modern Vector Search**: Leverages Qdrant's new, unified **Query API** (`query_points`) instead of legacy search endpoints, using state-of-the-art `gemini-embedding-2` to embed documents into 3,072-dimensional space.
+* **Resilient Event-Driven Execution**: Uses **Inngest** to decouple document ingestion and querying into background step-functions. If a step fails (e.g., API limit reached or network blip), Inngest automatically retries only the failed step with exponential backoff, backed by a **4-model Gemini fallback chain**.
+* **Idempotent Vector Search**: Leverages Qdrant's unified **Query API** (`query_points`) with **deterministic UUIDv5 keys** (`gemini-embedding-2`, 3,072-dim) so duplicate uploads never create duplicate vectors.
 * **Next-Gen Python Tooling**: Uses **`uv`**, the ultra-fast Python package installer and resolver, keeping dependencies locked and environment creation instantaneous.
+
+```mermaid
+flowchart TD
+    UI["Streamlit Interactive UI"] -->|"rag/ingest_pdf"| IngestFn["Inngest: Load & Chunk (LlamaIndex)"]
+    IngestFn -->|"3072-dim Gemini Embeddings + UUIDv5"| Qdrant[("Qdrant Vector DB")]
+    UI -->|"rag/query_pdf_ai"| QueryFn["Inngest: Query Embedding + Top-5 Search"]
+    QueryFn --> Qdrant
+    Qdrant -->|"Grounded Chunks"| Gemini["4-Model Gemini Fallback Chain (temp 0.2)"]
+    Gemini -->|"Verified Answer"| UI
+```
 
 ---
 
@@ -58,7 +68,7 @@ Ensure you have the following installed:
 
 #### 1. Clone the Repository
 ```bash
-git clone <your-repository-url>
+git clone https://github.com/ansh1325/RAG-AI-AGENT.git
 cd RAG-AI-AGENT
 ```
 
