@@ -1,11 +1,20 @@
 import asyncio
 import base64
 import importlib
+import logging
 import os
 import sys
 import uuid
 import streamlit as st
 from dotenv import load_dotenv
+
+# Suppress verbose HTTP URL logs (e.g., httpx logging Inngest/API paths containing keys)
+for _noisy_logger in ("httpx", "httpcore", "urllib3"):
+    logging.getLogger(_noisy_logger).setLevel(logging.WARNING)
+
+
+def _plural_chunks(count: int) -> str:
+    return f"{count} chunk" if count == 1 else f"{count} chunks"
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 if APP_DIR not in sys.path:
@@ -226,7 +235,7 @@ with st.sidebar:
     if st.button("Load Sample RFC Document", use_container_width=True):
         try:
             meta = _index_file(SAMPLE_DOC_BYTES, SAMPLE_DOC_NAME)
-            st.toast(f"Loaded {meta['filename']} ({meta['chunks']} chunks)", icon="✅")
+            st.toast(f"Loaded {meta['filename']} ({_plural_chunks(meta['chunks'])})", icon="✅")
             st.rerun()
         except Exception as exc:
             st.error(f"Sample load failed: {exc}")
@@ -292,7 +301,7 @@ with tab_upload:
             col_info, col_btn = st.columns([5, 1])
             with col_info:
                 st.markdown(
-                    f"**📄 {meta['filename']}** · `{meta['pages']} page(s)` · `{meta['chunks']} chunks` · "
+                    f"**📄 {meta['filename']}** · `{meta['pages']} page(s)` · `{_plural_chunks(meta['chunks'])}` · "
                     f"`{meta['embed_provider']}` · `{meta['storage_backend']}`"
                 )
             with col_btn:
@@ -326,7 +335,7 @@ with tab_query:
             if val == "ALL":
                 return f"All Session Documents ({len(indexed_docs)})"
             meta = indexed_docs.get(val, {})
-            return f"{meta.get('filename', val)} ({meta.get('chunks', 0)} chunks)"
+            return f"{meta.get('filename', val)} ({_plural_chunks(meta.get('chunks', 0))})"
 
         col_scope, col_k = st.columns([3, 1])
         with col_scope:
@@ -395,7 +404,7 @@ with tab_query:
                 st.markdown(res["answer"])
 
                 if res.get("contexts"):
-                    with st.expander(f"🔍 Retrieved Evidence ({len(res['contexts'])} chunks)"):
+                    with st.expander(f"🔍 Retrieved Evidence ({_plural_chunks(len(res['contexts']))})"):
                         for idx, (ctx_text, src, sc) in enumerate(zip(res["contexts"], res["sources"], res["scores"]), start=1):
                             st.markdown(f"**{idx}. `{src}`** (score `{sc:.3f}`)")
                             st.text(ctx_text[:900] + ("..." if len(ctx_text) > 900 else ""))

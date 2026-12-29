@@ -28,9 +28,9 @@ GROQ_MODELS = [
 ]
 
 GEMINI_MODELS = [
-    "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
     "gemini-3-flash-preview",
+    "gemini-flash-lite-latest",
+    "gemini-3.5-flash-lite",
     "gemini-flash-latest",
 ]
 
@@ -147,7 +147,15 @@ def _call_gemini(api_key: str, model: str, user_content: str, system_instruction
             max_output_tokens=1600,
         ),
     )
-    text = clean_model_output(getattr(res, "text", None) or "")
+    raw_text = ""
+    candidates = getattr(res, "candidates", None) or []
+    if candidates:
+        parts = getattr(getattr(candidates[0], "content", None), "parts", None) or []
+        non_thought = [getattr(p, "text", "") for p in parts if not getattr(p, "thought", False) and getattr(p, "text", None)]
+        raw_text = "".join(non_thought)
+    if not raw_text:
+        raw_text = getattr(res, "text", None) or ""
+    text = clean_model_output(raw_text)
     if not text:
         raise RuntimeError("Empty Gemini response")
     return text

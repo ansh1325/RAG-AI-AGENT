@@ -109,6 +109,12 @@ def ingest_document_bytes(
     }
 
 
+def _chunk_dedup_key(text: str) -> str:
+    """Normalize text for duplicate/near-duplicate chunk suppression."""
+    collapsed = " ".join((text or "").lower().split())
+    return collapsed[:140]
+
+
 def _hybrid_select_chunks(
     question: str,
     raw_contexts: list[str],
@@ -117,25 +123,33 @@ def _hybrid_select_chunks(
     all_session_chunks: list[dict],
     top_k: int,
 ) -> tuple[list[str], list[str], list[float]]:
-    """Combine dense vector scores, lexical overlap, and representative spread for summaries."""
+    """Combine dense vector scores, lexical overlap, and representative spread with near-duplicate filtering."""
     candidates: dict[str, dict] = {}
     for txt, src, sc in zip(raw_contexts, raw_sources, raw_scores):
-        lex = lexical_overlap_score(question, txt)
-        blended = round(0.75 * float(sc) + 0.25 * lex, 4)
-        candidates[txt] = {"text": txt, "source": src, "score": blended}
+        if not txt or not txt.strip():
+            continue
+        key = _chunk_dedup_key(txt)
+        lex = min(1.0, lexical_overlap_score(question, txt))
+        blended = round(min(1.0, max(0.0, 0.75 * float(sc) + 0.25 * lex)), 4)
+        prev = candidates.get(key)
+        if prev is None or blended > prev["score"]:
+            candidates[key] = {"text": txt, "source": src, "score": blended}
 
     for rec in all_session_chunks:
         txt = rec.get("text", "")
         src = rec.get("source", "document")
-        if not txt or txt in candidates:
+        if not txt or not txt.strip():
             continue
-        lex = lexical_overlap_score(question, txt)
+        key = _chunk_dedup_key(txt)
+        if key in candidates:
+            continue
+        lex = min(1.0, lexical_overlap_score(question, txt))
         if lex > 0:
-            candidates[txt] = {"text": txt, "source": src, "score": round(0.35 * lex, 4)}
+            candidates[key] = {"text": txt, "source": src, "score": round(min(1.0, 0.35 * lex), 4)}
 
     ranked = sorted(candidates.values(), key=lambda c: c["score"], reverse=True)
     selected: list[dict] = []
-    seen_texts: set[str] = set()
+    seen_keys: set[str] = set()
 
     if is_summary_or_overview_query(question) and all_session_chunks:
         total = len(all_session_chunks)
@@ -144,15 +158,17 @@ def _hybrid_select_chunks(
         for idx in sample_indices:
             rec = all_session_chunks[idx]
             txt = rec.get("text", "")
-            if txt and txt not in seen_texts:
-                seen_texts.add(txt)
+            key = _chunk_dedup_key(txt)
+            if txt and key not in seen_keys:
+                seen_keys.add(key)
                 selected.append({"text": txt, "source": rec.get("source", "document"), "score": 0.99})
 
     for item in ranked:
         if len(selected) >= max(top_k, 1):
             break
-        if item["text"] not in seen_texts:
-            seen_texts.add(item["text"])
+        key = _chunk_dedup_key(item["text"])
+        if key not in seen_keys:
+            seen_keys.add(key)
             selected.append(item)
 
     selected = selected[: max(top_k, 1)]
