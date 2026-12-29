@@ -6,8 +6,9 @@ dist/
 wheels/
 *.egg-info
 
-# Virtual environments
+# Virtual environments & caches
 .venv
+.pytest_cache/
 /uploads
 .env
 qdrant_storage/

@@ -1,19 +1,18 @@
-# ⚡ Production-Grade RAG Agent with Gemini & Inngest
+# ⚡ Resilient Multi-Provider RAG Agent
 
 🌐 **Live Application:** [rag-pipeline-ai.streamlit.app](https://rag-pipeline-ai.streamlit.app/)  
 🎬 **Demo Video:** [Watch the RAG Pipeline Demo Video on LinkedIn](https://lnkd.in/p/gSkY74RF)
 
-A modern, Retrieval-Augmented Generation (RAG) system built with **FastAPI**, **Inngest** (for asynchronous step-by-step workflow orchestration), **Qdrant** (for vector storage), and **Streamlit** (for the interactive frontend), powered by the **Google GenAI SDK** (`gemini-3.5-flash` and `gemini-embedding-2`).
+A session-isolated, multi-provider Retrieval-Augmented Generation (RAG) system built with **FastAPI**, **Qdrant**, **Inngest**, **pypdf**, and **Streamlit**, featuring automatic failover across **Groq (`llama-3.3-70b-versatile`)**, **Google Gemini**, and **OpenRouter** plus an in-memory session vector fallback.
 
 ![RAG Agent Portal Live Walkthrough](docs/demo.gif)
 
 ---
 
 ## 🚀 Why This Project Stands Out 
-Unlike typical, naive RAG implementations that process everything synchronously (blocking the user and easily failing on large documents), this system uses a **production-ready distributed workflow pattern**:
-* **Resilient Event-Driven Execution**: Uses **Inngest** to decouple document ingestion and querying into background step-functions. If a step fails (e.g., API limit reached or network blip), Inngest automatically retries only the failed step with exponential backoff, backed by a **4-model Gemini fallback chain**.
-* **Idempotent Vector Search**: Leverages Qdrant's unified **Query API** (`query_points`) with **deterministic UUIDv5 keys** (`gemini-embedding-2`, 3,072-dim) so duplicate uploads never create duplicate vectors.
-* **Next-Gen Python Tooling**: Uses **`uv`**, the ultra-fast Python package installer and resolver, keeping dependencies locked and environment creation instantaneous.
+* **Strict Session & Document Isolation**: Every uploaded PDF/Markdown/Text document is tagged with a per-visitor `session_id` and deterministic `doc_id` in Qdrant payload indexes so users can never see or query another user's files, plus zero-downtime session in-memory fallback when Qdrant Cloud is paused or offline.
+* **Multi-Provider Free API Failover**: Automatically cascades LLM synthesis across **Groq**, **Gemini**, **OpenRouter**, and **HuggingFace** (with a context-grounded extractive fallback), while embedding gracefully falls back from Gemini Embeddings to a zero-quota 384-dim hybrid vector engine.
+* **Hybrid Retrieval & Event Orchestration**: Combines dense cosine similarity with lexical keyword overlap and multi-section summary coverage alongside asynchronous **Inngest** workflow telemetry (`rag/ingest_pdf`, `rag/query_pdf_ai`) behind FastAPI.
 
 ```mermaid
 flowchart TD
