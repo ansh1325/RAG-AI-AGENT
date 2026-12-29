@@ -1,9 +1,23 @@
 import asyncio
 import base64
+import importlib
 import os
+import sys
 import uuid
 import streamlit as st
 from dotenv import load_dotenv
+
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+if APP_DIR not in sys.path:
+    sys.path.insert(0, APP_DIR)
+
+# Reload local modules if Streamlit hot-reloaded only streamlit_app.py after git pull
+for _local_mod in ("custom_types", "data_loader", "llm_router", "vector_db", "rag_engine"):
+    if _local_mod in sys.modules:
+        try:
+            importlib.reload(sys.modules[_local_mod])
+        except Exception:
+            pass
 
 load_dotenv()
 

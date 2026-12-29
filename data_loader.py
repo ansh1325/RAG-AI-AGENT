@@ -5,7 +5,6 @@ import os
 import re
 from typing import Optional
 
-import numpy as np
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -187,17 +186,15 @@ def load_and_chunk(path: str) -> list[str]:
 
 
 def _local_hybrid_embed(texts: list[str], dim: int = LOCAL_EMBED_DIM) -> list[list[float]]:
-    """Deterministic zero-quota 384-dim semantic/lexical projection via feature hashing."""
+    """Deterministic zero-quota 384-dim semantic/lexical projection via pure Python feature hashing."""
     vectors: list[list[float]] = []
     for text in texts:
-        vec = np.zeros(dim, dtype=np.float32)
+        vec = [0.0] * dim
         lowered = re.sub(r"\s+", " ", (text or "").lower()).strip()
         words = re.findall(r"[a-z0-9_+#.-]{2,}", lowered)
-        # Word unigrams + bigrams
         tokens: list[tuple[str, float]] = [(w, 1.0) for w in words]
         for i in range(len(words) - 1):
             tokens.append((f"{words[i]}_{words[i + 1]}", 1.35))
-        # Character 4-grams help capture morphology & typo resilience (e.g., "summarizer")
         compact = f" {lowered[:3000]} "
         for i in range(max(0, len(compact) - 3)):
             tokens.append((f"c:{compact[i:i+4]}", 0.35))
@@ -209,12 +206,13 @@ def _local_hybrid_embed(texts: list[str], dim: int = LOCAL_EMBED_DIM) -> list[li
             sign = 1.0 if ((val >> 31) & 1) == 0 else -1.0
             vec[idx] += sign * weight
 
-        norm = float(np.linalg.norm(vec))
-        if norm > 0:
-            vec /= norm
+        norm = math.sqrt(sum(v * v for v in vec))
+        if norm > 0.0:
+            inv = 1.0 / norm
+            vec = [v * inv for v in vec]
         else:
             vec[0] = 1.0
-        vectors.append(vec.tolist())
+        vectors.append(vec)
     return vectors
 
 

@@ -1,7 +1,7 @@
+import math
 import os
 from typing import Optional
 
-import numpy as np
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -55,10 +55,11 @@ class InMemoryVectorStorage:
 
     def upsert(self, ids: list[str], vectors: list[list[float]], payloads: list[dict]) -> None:
         for pid, vec, payload in zip(ids, vectors, payloads):
-            arr = np.asarray(vec, dtype=np.float32)
-            norm = float(np.linalg.norm(arr))
-            if norm > 0:
-                arr = arr / norm
+            arr = [float(x) for x in vec]
+            norm = math.sqrt(sum(v * v for v in arr))
+            if norm > 0.0:
+                inv = 1.0 / norm
+                arr = [v * inv for v in arr]
             self._records[str(pid)] = {"id": str(pid), "vector": arr, "payload": dict(payload or {})}
 
     def _matches(self, payload: dict, session_id: Optional[str], doc_ids: Optional[list[str]]) -> bool:
@@ -75,10 +76,11 @@ class InMemoryVectorStorage:
         session_id: Optional[str] = None,
         doc_ids: Optional[list[str]] = None,
     ) -> dict:
-        q = np.asarray(query_vector, dtype=np.float32)
-        q_norm = float(np.linalg.norm(q))
-        if q_norm > 0:
-            q = q / q_norm
+        q = [float(x) for x in query_vector]
+        q_norm = math.sqrt(sum(v * v for v in q))
+        if q_norm > 0.0:
+            inv = 1.0 / q_norm
+            q = [v * inv for v in q]
 
         scored = []
         for rec in self._records.values():
@@ -86,9 +88,9 @@ class InMemoryVectorStorage:
             if not self._matches(payload, session_id, doc_ids):
                 continue
             vec = rec["vector"]
-            if vec.shape != q.shape:
+            if len(vec) != len(q):
                 continue
-            sim = float(np.dot(vec, q))
+            sim = float(sum(a * b for a, b in zip(vec, q)))
             scored.append((sim, rec))
 
         scored.sort(key=lambda item: item[0], reverse=True)
