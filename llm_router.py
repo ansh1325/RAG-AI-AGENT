@@ -1,4 +1,5 @@
 import os
+import re
 from dataclasses import dataclass
 from typing import Optional
 import requests
@@ -21,27 +22,36 @@ SYSTEM_PROMPT = (
 )
 
 GROQ_MODELS = [
-    "llama-3.3-70b-versatile",
-    "llama-3.1-8b-instant",
+    "qwen/qwen3.8-27b",
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b",
 ]
 
 GEMINI_MODELS = [
     "gemini-2.5-flash",
     "gemini-2.5-flash-lite",
-    "gemini-2.0-flash",
     "gemini-3-flash-preview",
+    "gemini-flash-latest",
 ]
 
 OPENROUTER_MODELS = [
     "openrouter/free",
-    "meta-llama/llama-3.3-70b-instruct:free",
-    "google/gemma-3-27b-it:free",
+    "google/gemma-4-31b-it:free",
+    "nvidia/nemotron-3.5-lightning:free",
+    "z-ai/glm-5.3:free",
 ]
 
 HF_MODELS = [
     "Qwen/Qwen2.5-72B-Instruct",
     "meta-llama/Llama-3.1-8B-Instruct",
 ]
+
+_THINK_BLOCK_RE = re.compile(r"<think>[\s\S]*?</think>", re.IGNORECASE)
+
+
+def clean_model_output(raw: str) -> str:
+    """Strip internal reasoning tags and normalize outer whitespace."""
+    return _THINK_BLOCK_RE.sub("", raw or "").strip()
 
 
 @dataclass
@@ -109,7 +119,7 @@ def _call_openai_compatible(
             {"role": "user", "content": user_content},
         ],
         "temperature": 0.2,
-        "max_tokens": 1200,
+        "max_tokens": 1600,
     }
     resp = requests.post(url, headers=headers, json=payload, timeout=timeout)
     if resp.status_code >= 400:
@@ -118,10 +128,10 @@ def _call_openai_compatible(
     choices = data.get("choices") or []
     if not choices:
         raise RuntimeError("Empty choices returned")
-    content = (choices[0].get("message") or {}).get("content", "")
-    if not content or not content.strip():
+    content = clean_model_output((choices[0].get("message") or {}).get("content", ""))
+    if not content:
         raise RuntimeError("Blank content returned")
-    return content.strip()
+    return content
 
 
 def _call_gemini(api_key: str, model: str, user_content: str, system_instruction: str) -> str:
@@ -134,13 +144,13 @@ def _call_gemini(api_key: str, model: str, user_content: str, system_instruction
         config=genai_types.GenerateContentConfig(
             system_instruction=system_instruction,
             temperature=0.2,
-            max_output_tokens=1200,
+            max_output_tokens=1600,
         ),
     )
-    text = getattr(res, "text", None)
-    if not text or not text.strip():
+    text = clean_model_output(getattr(res, "text", None) or "")
+    if not text:
         raise RuntimeError("Empty Gemini response")
-    return text.strip()
+    return text
 
 
 def _extractive_fallback(contexts: list[str], question: str) -> str:

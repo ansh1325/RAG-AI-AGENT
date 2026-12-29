@@ -279,7 +279,14 @@ with tab_upload:
     st.markdown("---")
     st.markdown(f"### 📚 Indexed Documents in Your Session ({len(indexed_docs)})")
     if not indexed_docs:
-        st.info("No documents indexed yet in this session. Upload a file above or click **Load Sample RFC Document** in the sidebar.")
+        st.info("No documents indexed yet in this session. Upload a file above or click below to test instantly:")
+        if st.button("⚡ Load Sample RFC Document (1-Click Demo)", key="main_load_sample"):
+            try:
+                meta = _index_file(SAMPLE_DOC_BYTES, SAMPLE_DOC_NAME)
+                st.toast(f"Loaded {meta['filename']} ({meta['chunks']} chunks)", icon="✅")
+                st.rerun()
+            except Exception as exc:
+                st.error(f"Sample load failed: {exc}")
     else:
         for doc_id, meta in list(indexed_docs.items()):
             col_info, col_btn = st.columns([5, 1])
@@ -301,9 +308,16 @@ with tab_upload:
 with tab_query:
     if not indexed_docs:
         st.warning(
-            "No documents are indexed in your session yet. Go to **1. Upload & Index Documents** "
-            "(or click **Load Sample RFC Document** in the sidebar) before querying."
+            "No documents are indexed in your session yet. Upload a PDF/TXT/MD file in **1. Upload & Index Documents**, "
+            "or load the built-in RFC sample below to start querying."
         )
+        if st.button("⚡ Load Sample RFC Document Now", key="query_load_sample", type="primary"):
+            try:
+                meta = _index_file(SAMPLE_DOC_BYTES, SAMPLE_DOC_NAME)
+                st.toast(f"Loaded {meta['filename']} ({meta['chunks']} chunks)", icon="✅")
+                st.rerun()
+            except Exception as exc:
+                st.error(f"Sample load failed: {exc}")
     else:
         scope_options = ["ALL"] + list(indexed_docs.keys())
         default_idx = scope_options.index(st.session_state["active_scope"]) if st.session_state["active_scope"] in scope_options else 0

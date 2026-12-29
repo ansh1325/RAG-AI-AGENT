@@ -3,7 +3,7 @@
 🌐 **Live Application:** [rag-pipeline-ai.streamlit.app](https://rag-pipeline-ai.streamlit.app/)  
 🎬 **Demo Video:** [Watch the RAG Pipeline Demo Video on LinkedIn](https://lnkd.in/p/gSkY74RF)
 
-A session-isolated, multi-provider Retrieval-Augmented Generation (RAG) system built with **FastAPI**, **Qdrant**, **Inngest**, **pypdf**, and **Streamlit**, featuring automatic failover across **Groq (`llama-3.3-70b-versatile`)**, **Google Gemini**, and **OpenRouter** plus an in-memory session vector fallback.
+A session-isolated, multi-provider Retrieval-Augmented Generation (RAG) system built with **FastAPI**, **Qdrant**, **Inngest**, **pypdf**, and **Streamlit**, featuring automatic failover across **Groq (`qwen/qwen3.8-27b`, `openai/gpt-oss-120b`)**, **Google Gemini**, and **OpenRouter** plus an in-memory session vector fallback.
 
 ![RAG Agent Portal Live Walkthrough](docs/demo.gif)
 
